@@ -12,11 +12,36 @@ handle:SetText("Drag Basic Tracking Bar")
 handle:RegisterForDrag("LeftButton")
 handle:Hide()
 
-local unlocked, editing, dragging, initialized = false, false, false, false
+local unlocked, editing, dragging, altDragging, initialized = false, false, false, false, false
 local buttons = {}
+local toggle = CreateFrame("Button", nil, bar)
+toggle:SetPoint("TOPLEFT")
+local toggleIcon = toggle:CreateTexture(nil, "ARTWORK")
+toggleIcon:SetAllPoints()
+toggleIcon:SetTexture("Interface\\Icons\\Ability_Tracking")
+toggleIcon:SetTexCoord(.07, .93, .07, .93)
+toggle:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+local toggleMarker = toggle:CreateTexture(nil, "OVERLAY")
+toggleMarker:SetSize(15, 15)
+toggleMarker:SetPoint("BOTTOMRIGHT")
+toggleMarker:SetColorTexture(0, 0, 0, .85)
+toggle.indicator = toggle:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+toggle.indicator:SetPoint("CENTER", toggleMarker)
+toggle:SetScript("OnClick", function()
+    if IsAltKeyDown() then return end
+    BasicTrackingBarDB.collapsed = not BasicTrackingBarDB.collapsed or nil
+    addon.Refresh()
+end)
+toggle:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(BasicTrackingBarDB.collapsed and "Expand tracking" or "Collapse tracking")
+    GameTooltip:Show()
+end)
+toggle:SetScript("OnLeave", GameTooltip_Hide)
 local function stopMoving()
     if not dragging then return end
     dragging = false
+    altDragging = false
     bar:StopMovingOrSizing()
     local x, y = bar:GetCenter()
     local cx, cy = UIParent:GetCenter()
@@ -24,13 +49,22 @@ local function stopMoving()
         BasicTrackingBarDB.x, BasicTrackingBarDB.y = x - cx, y - cy
     end
 end
+local function beginAltDrag()
+    if IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown() and not InCombatLockdown() then
+        bar:StartMoving()
+        dragging, altDragging = true, true
+    end
+end
+toggle:RegisterForDrag("LeftButton")
+toggle:SetScript("OnDragStart", beginAltDrag)
+toggle:SetScript("OnDragStop", stopMoving)
 local function updateHandle()
     local show = (unlocked or editing) and not InCombatLockdown()
-    if not show then stopMoving() end
+    if not show and (not altDragging or InCombatLockdown()) then stopMoving() end
     handle:SetShown(show)
 end
 handle:SetScript("OnDragStart", function()
-    if not InCombatLockdown() then bar:StartMoving(); dragging = true end
+    if not InCombatLockdown() then bar:StartMoving(); dragging, altDragging = true, false end
 end)
 handle:SetScript("OnDragStop", stopMoving)
 
@@ -61,6 +95,18 @@ local function trackingEntries()
     end
     return list
 end
+addon.GetTrackingEntries = trackingEntries
+
+function addon.EnableTracking(spellID, onlyEnable)
+    for _, entry in ipairs(trackingEntries()) do
+        if entry.spellID == spellID then
+            if not onlyEnable or not entry.active then
+                C_Minimap.SetTracking(entry.index, onlyEnable or not entry.active)
+            end
+            return
+        end
+    end
+end
 
 function addon.StyleIcon(icon, border, active)
     icon:SetDesaturated(BasicTrackingBarDB.dimInactive and not active or false)
@@ -77,13 +123,12 @@ local function createButton(index)
     button.border:SetVertexColor(1, .82, .15)
     button.border:SetPoint("CENTER")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", beginAltDrag)
+    button:SetScript("OnDragStop", stopMoving)
     button:SetScript("OnClick", function(self)
-        for _, entry in ipairs(trackingEntries()) do
-            if entry.spellID == self.spellID then
-                C_Minimap.SetTracking(entry.index, not entry.active)
-                return
-            end
-        end
+        if IsAltKeyDown() then return end
+        addon.EnableTracking(self.spellID, false)
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -99,33 +144,52 @@ end
 function addon.Refresh()
     if not BasicTrackingBarDB then return end
     local entries, size = trackingEntries(), BasicTrackingBarDB.size or 36
+    local activeIcon
+    for _, entry in ipairs(entries) do
+        if entry.active then activeIcon = entry.texture; break end
+    end
+    toggleIcon:SetTexture(activeIcon or "Interface\\Icons\\Ability_Tracking")
+    toggleIcon:SetDesaturated(not activeIcon)
+    toggle:SetSize(size, size)
+    toggle.indicator:SetText(BasicTrackingBarDB.collapsed and "+" or "-")
     for index, entry in ipairs(entries) do
         local button = buttons[index] or createButton(index)
         button.spellID, button.trackingName = entry.spellID, entry.name
         button:SetSize(size, size)
         button.border:SetSize(size * 1.65, size * 1.65)
         button:ClearAllPoints()
-        button:SetPoint("LEFT", bar, "LEFT", (index - 1) * (size + 4), 0)
+        if BasicTrackingBarDB.direction == "vertical" then
+            local sign = BasicTrackingBarDB.verticalGrowth == "up" and 1 or -1
+            button:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, sign * index * (size + 4))
+        else
+            local sign = BasicTrackingBarDB.horizontalGrowth == "left" and -1 or 1
+            button:SetPoint("TOPLEFT", bar, "TOPLEFT", sign * index * (size + 4), 0)
+        end
         button.icon:SetTexture(entry.texture)
         addon.StyleIcon(button.icon, button.border, entry.active)
-        button:Show()
+        button:SetShown(not BasicTrackingBarDB.collapsed)
     end
     for index = #entries + 1, #buttons do buttons[index]:Hide() end
-    bar:SetSize(math.max(size, #entries * (size + 4) - 4), size)
+    -- Keep the toggle anchored in place when the list opens or changes direction.
+    bar:SetSize(size, size)
     bar:SetShown(#entries > 0 or unlocked or editing)
     updateHandle()
+    if addon.RefreshReminder then addon.RefreshReminder(entries) end
+    if addon.RefreshSettings then addon.RefreshSettings(entries) end
 end
 local events = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_TRACKING", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
+for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "MINIMAP_UPDATE_TRACKING", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST"}) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event)
     if not initialized then
         BasicTrackingBarDB = type(BasicTrackingBarDB) == "table" and BasicTrackingBarDB or {}
+        BasicTrackingBarDB.reminders = type(BasicTrackingBarDB.reminders) == "table" and BasicTrackingBarDB.reminders or {}
         bar:SetPoint("CENTER", UIParent, "CENTER", BasicTrackingBarDB.x or 0, BasicTrackingBarDB.y or -160)
+        addon.InitializeReminder()
         addon.CreateSettings()
-        EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true; addon.Refresh() end, bar)
-        EventRegistry:RegisterCallback("EditMode.Exit", function() editing = false; addon.Refresh() end, bar)
+        EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true; addon.SetReminderEditing(true); addon.Refresh() end, bar)
+        EventRegistry:RegisterCallback("EditMode.Exit", function() editing = false; addon.SetReminderEditing(false); addon.Refresh() end, bar)
         initialized = true
     end
     if event == "PLAYER_LOGIN" then
