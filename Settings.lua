@@ -1,0 +1,81 @@
+local _, addon = ...
+
+function addon.CreateSettings()
+    local panel = CreateFrame("Frame")
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText("Basic Tracking Bar")
+    local unlock = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    unlock:SetPoint("TOPRIGHT", -110, -12)
+    local unlockLabel = unlock:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    unlockLabel:SetPoint("LEFT", unlock, "RIGHT", 2, 0)
+    unlockLabel:SetText("Unlock bar")
+    unlock:SetScript("OnClick", function(self) addon.SetUnlocked(self:GetChecked()); addon.Refresh() end)
+
+    local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    heading:SetPoint("TOPLEFT", 16, -56)
+    heading:SetText("Display")
+    local sizeLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    sizeLabel:SetPoint("TOPLEFT", 16, -86)
+    sizeLabel:SetText("Icon size")
+    local dropdown = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+    dropdown:SetPoint("TOPLEFT", 16, -106)
+    dropdown:SetWidth(160)
+    local dim = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    dim:SetPoint("TOPLEFT", 12, -153)
+    local dimLabel = dim:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    dimLabel:SetPoint("LEFT", dim, "RIGHT", 2, 0)
+    dimLabel:SetText("Dim inactive tracking")
+    local previewLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    previewLabel:SetPoint("TOPLEFT", 220, -86)
+    previewLabel:SetText("Preview")
+    local preview, icon, border = {}, {}, {}
+    for i = 1, 2 do
+        preview[i] = CreateFrame("Frame", nil, panel)
+        icon[i] = preview[i]:CreateTexture(nil, "ARTWORK")
+        icon[i]:SetAllPoints()
+        icon[i]:SetTexture("Interface\\Icons\\Ability_Tracking")
+        border[i] = preview[i]:CreateTexture(nil, "OVERLAY")
+        border[i]:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        border[i]:SetBlendMode("ADD")
+        border[i]:SetVertexColor(1, .82, .15)
+        border[i]:SetPoint("CENTER")
+    end
+    local function refreshPreview()
+        local size = BasicTrackingBarDB.size or 36
+        for i = 1, 2 do
+            preview[i]:SetSize(size, size)
+            preview[i]:ClearAllPoints()
+            preview[i]:SetPoint("TOPLEFT", 220 + (i - 1) * (size + 8), -112)
+            border[i]:SetSize(size * 1.65, size * 1.65)
+            addon.StyleIcon(icon[i], border[i], i == 1)
+        end
+    end
+    dropdown:SetupMenu(function(_, menu)
+        for _, size in ipairs({28, 36, 44, 52}) do
+            menu:CreateRadio(size .. " px", function() return (BasicTrackingBarDB.size or 36) == size end, function()
+                BasicTrackingBarDB.size = size
+                addon.Refresh()
+                refreshPreview()
+            end)
+        end
+    end)
+    dim:SetScript("OnClick", function(self)
+        BasicTrackingBarDB.dimInactive = self:GetChecked() and true or nil
+        addon.Refresh()
+        refreshPreview()
+    end)
+    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    reset:SetSize(130, 24)
+    reset:SetPoint("TOPLEFT", 16, -210)
+    reset:SetText("Reset position")
+    reset:SetScript("OnClick", addon.ResetPosition)
+    local help = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    help:SetPoint("TOPLEFT", 16, -251)
+    help:SetText("Shows available tracking abilities. Click an icon to toggle it.")
+    panel:SetScript("OnShow", function()
+        dim:SetChecked(BasicTrackingBarDB.dimInactive)
+        refreshPreview()
+    end)
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "Basic Tracking Bar"))
+end

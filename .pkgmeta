@@ -1,0 +1,6 @@
+package-as: BasicTrackingBar
+
+ignore:
+  - README.md
+  - curseforge
+  - dist

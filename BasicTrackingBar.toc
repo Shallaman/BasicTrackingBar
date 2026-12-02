@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Basic Tracking Bar
+## Notes: A movable bar for available tracking abilities.
+## Version: 0.1.0
+## SavedVariablesPerCharacter: BasicTrackingBarDB
+
+Bar.lua
+Settings.lua
