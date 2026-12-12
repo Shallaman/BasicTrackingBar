@@ -36,6 +36,7 @@ handle:SetScript("OnDragStop", stopMoving)
 
 function addon.InitializeReminder()
     holder:SetPoint("CENTER", UIParent, "CENTER", BasicTrackingBarDB.reminderX or 0, BasicTrackingBarDB.reminderY or 0)
+    if addon.visuals and type(addon.visuals.ActionButton) == "function" then addon.visuals.ActionButton(handle); handle:SetText("Drag tracking reminder") end
 end
 function addon.SetReminderUnlocked(value)
     unlocked = not not value
@@ -78,6 +79,11 @@ local function createButton(index)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
+    if addon.visuals then
+        button.tile = addon.visuals.IconTile(button, button.icon, "missing")
+        button.border:Hide()
+        addon.visuals.IconTileState(button.tile, "missing", false)
+    end
     buttons[index] = button
     return button
 end

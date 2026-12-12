@@ -27,6 +27,20 @@ toggleMarker:SetPoint("BOTTOMRIGHT")
 toggleMarker:SetColorTexture(0, 0, 0, .85)
 toggle.indicator = toggle:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 toggle.indicator:SetPoint("CENTER", toggleMarker)
+function addon.GrowthDirection()
+    if BasicTrackingBarDB.direction == "vertical" then return BasicTrackingBarDB.verticalGrowth == "up" and "up" or "down" end
+    return BasicTrackingBarDB.horizontalGrowth == "left" and "left" or "right"
+end
+function addon.ResolveVisuals()
+    local v, hub = BasicSeriesVisuals, BasicSeriesSettings
+    if type(v) == "table" and v.version == 1 and type(v.IconTile) == "function" and type(v.IconTileState) == "function"
+        and not (type(hub) == "table" and hub.version == 1 and type(hub.IsBasiclyEnabled) == "function" and hub.IsBasiclyEnabled() == false) then
+        addon.visuals = v
+        toggleMarker:Hide(); toggle.indicator:Hide()
+        toggle.tile = v.IconTile(toggle, toggleIcon, "toggle")
+        if type(v.ActionButton) == "function" then v.ActionButton(handle); handle:SetText("Drag Basic Tracking Bar") end
+    end
+end
 toggle:SetScript("OnClick", function()
     if IsAltKeyDown() then return end
     BasicTrackingBarDB.collapsed = not BasicTrackingBarDB.collapsed or nil
@@ -137,6 +151,7 @@ local function createButton(index)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
+    if addon.visuals then button.tile = addon.visuals.IconTile(button, button.icon) end
     buttons[index] = button
     return button
 end
@@ -152,6 +167,7 @@ function addon.Refresh()
     toggleIcon:SetDesaturated(not activeIcon)
     toggle:SetSize(size, size)
     toggle.indicator:SetText(BasicTrackingBarDB.collapsed and "+" or "-")
+    if addon.visuals then addon.visuals.IconTileState(toggle.tile, "toggle", not activeIcon, addon.GrowthDirection(), not BasicTrackingBarDB.collapsed) end
     for index, entry in ipairs(entries) do
         local button = buttons[index] or createButton(index)
         button.spellID, button.trackingName = entry.spellID, entry.name
@@ -166,7 +182,10 @@ function addon.Refresh()
             button:SetPoint("TOPLEFT", bar, "TOPLEFT", sign * index * (size + 4), 0)
         end
         button.icon:SetTexture(entry.texture)
-        addon.StyleIcon(button.icon, button.border, entry.active)
+        if addon.visuals then
+            button.border:Hide()
+            addon.visuals.IconTileState(button.tile, entry.active and "active" or "inactive", BasicTrackingBarDB.dimInactive and not entry.active)
+        else addon.StyleIcon(button.icon, button.border, entry.active) end
         button:SetShown(not BasicTrackingBarDB.collapsed)
     end
     for index = #entries + 1, #buttons do buttons[index]:Hide() end
@@ -186,6 +205,7 @@ events:SetScript("OnEvent", function(_, event)
         BasicTrackingBarDB = type(BasicTrackingBarDB) == "table" and BasicTrackingBarDB or {}
         BasicTrackingBarDB.reminders = type(BasicTrackingBarDB.reminders) == "table" and BasicTrackingBarDB.reminders or {}
         bar:SetPoint("CENTER", UIParent, "CENTER", BasicTrackingBarDB.x or 0, BasicTrackingBarDB.y or -160)
+        addon.ResolveVisuals()
         addon.InitializeReminder()
         addon.CreateSettings()
         EventRegistry:RegisterCallback("EditMode.Enter", function() editing = true; addon.SetReminderEditing(true); addon.Refresh() end, bar)

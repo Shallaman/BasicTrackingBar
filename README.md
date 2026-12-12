@@ -9,3 +9,5 @@ Under **Remind me when missing**, select the tracking abilities you want checked
 Hold **Alt** and left-drag a bar icon or reminder outside combat to move it. The reminder starts in the center of the screen and can also be moved separately using **Unlock reminder**, or moved alongside the bar in Edit Mode. The separate reset buttons restore their positions.
 
 Tracking availability, simultaneous tracking rules and combat restrictions are determined by the game. The prototype needs in-game testing, especially after resurrection and in combat.
+
+Optional Basic Series Visuals 0.2.0 supplies the Basicly theme, including a directional chevron, active corner marks, and a distinct missing reminder. Disable the provider or Basicly in Basic Series Settings and reload to use the original appearance.

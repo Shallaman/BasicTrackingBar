@@ -1,7 +1,10 @@
 ## Interface: 16001
+## X-BasicSeries-Group: General utilities
+## OptionalDeps: BasicSeriesSettings, BasicSeriesVisuals
+## X-BasicSeries: 1
 ## Title: Basic Tracking Bar
 ## Notes: A movable bar for available tracking abilities.
-## Version: 0.3.1
+## Version: 0.3.3
 ## SavedVariablesPerCharacter: BasicTrackingBarDB
 
 Bar.lua
